@@ -106,8 +106,11 @@ def generate_bcf_file(results, project_name="BIM Project"):
                 description = ET.SubElement(topic_elem, 'Description')
                 entity_list = "\n".join([
                     f"- IFC Step ID #{e['id']}: {e['type']} - {e.get('name', 'Uten navn')}" +
-                    (f" (BATID: {e['batid']})" if e.get('batid') else "") +
-                    (f" (Tag: {e['tag']})" if e.get('tag') else "")
+                    (f"\n  Etasje: {e['storey']}" if e.get('storey') else "") +
+                    (f"\n  BATID: {e['batid']}" if e.get('batid') else "") +
+                    (f"\n  Tag: {e['tag']}" if e.get('tag') else "") +
+                    (f"\n  ObjectType: {e['object_type']}" if e.get('object_type') else "") +
+                    (f"\n  PredefinedType: {e['predefined_type']}" if e.get('predefined_type') else "")
                     for e in entities
                 ])
                 description.text = f"""Fant {count} elementer med samme GlobalId i fil: {file_name}

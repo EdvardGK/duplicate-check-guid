@@ -59,8 +59,9 @@ def check_file_for_duplicates(uploaded_file, file_name):
             # Try to get alternative identifiers
             batid = None
             tag = None
+            is_external = None
 
-            # Check for BATID in property sets
+            # Check for BATID and IsExternal in property sets
             if hasattr(entity, 'IsDefinedBy') and entity.IsDefinedBy:
                 for definition in entity.IsDefinedBy:
                     if definition.is_a('IfcRelDefinesByProperties'):
@@ -71,10 +72,27 @@ def check_file_for_duplicates(uploaded_file, file_name):
                                     if prop.Name == 'BATID' or prop.Name == 'BatID':
                                         if hasattr(prop, 'NominalValue'):
                                             batid = prop.NominalValue.wrappedValue
-                                            break
+                                    elif prop.Name == 'IsExternal':
+                                        if hasattr(prop, 'NominalValue'):
+                                            is_external = prop.NominalValue.wrappedValue
 
             # Get Tag attribute (common in Revit exports)
             tag = getattr(entity, 'Tag', None)
+
+            # Get ObjectType and PredefinedType
+            object_type = getattr(entity, 'ObjectType', None)
+            predefined_type = getattr(entity, 'PredefinedType', None)
+
+            # Get spatial location (building storey)
+            storey = None
+            if hasattr(entity, 'ContainedInStructure') and entity.ContainedInStructure:
+                for rel in entity.ContainedInStructure:
+                    if rel.is_a('IfcRelContainedInSpatialStructure'):
+                        relating_structure = rel.RelatingStructure
+                        if relating_structure.is_a('IfcBuildingStorey'):
+                            # Prefer LongName over Name for better readability
+                            storey = getattr(relating_structure, 'LongName', None) or getattr(relating_structure, 'Name', None)
+                            break
 
             entity_info = {
                 'id': entity.id(),
@@ -83,6 +101,10 @@ def check_file_for_duplicates(uploaded_file, file_name):
                 'description': getattr(entity, 'Description', None),
                 'batid': batid,
                 'tag': tag,
+                'storey': storey,
+                'object_type': object_type,
+                'predefined_type': predefined_type,
+                'is_external': is_external,
             }
             guid_map[guid].append(entity_info)
             total_entities += 1
@@ -135,10 +157,17 @@ def create_duplicates_dataframe(duplicates):
         if len(tags) > 5:
             tag_info += f" ... (+{len(tags) - 5})"
 
+        # Get storey info
+        storeys = [e.get('storey') for e in entities if e.get('storey')]
+        storey_info = ', '.join(str(s) for s in set(storeys[:3])) if storeys else '-'
+        if len(set(storeys)) > 3:
+            storey_info += f" +{len(set(storeys)) - 3}"
+
         rows.append({
             'GlobalId': guid,
             'Antall': count,
             'Type': entity_type,
+            'Etasje': storey_info,
             'Navn': entity_name,
             'BATID': batid_info,
             'Tag': tag_info,
@@ -221,7 +250,7 @@ def main():
         # Compact project info
         project_name = st.text_input(
             "📋 Prosjekt",
-            value="10010 - Slemmestad",
+            value="Prosjektnavn",
             help="Endre prosjektnavnet som vises i rapporten"
         )
 
@@ -337,51 +366,23 @@ def main():
     st.divider()
     if unified_report:
         # Single unified report for all files
-        col1, col2, col3 = st.columns([1, 1, 1])
+        col1, col2 = st.columns([1, 1])
 
         with col1:
             generate_btn = st.button("📄 Generer rapport", type="primary", use_container_width=True)
 
         with col2:
-            preview_btn = st.button("👁️ Forhåndsvis rapport", use_container_width=True)
-
-        with col3:
             bcf_btn = st.button("🔧 Generer BCF-fil", use_container_width=True)
 
-        if generate_btn or preview_btn:
+        if generate_btn:
             try:
                 # Generate PDF in memory
                 pdf_buffer = io.BytesIO()
                 generate_pdf_report(all_results, pdf_buffer, project_name=project_name)
                 pdf_buffer.seek(0)
                 pdf_data = pdf_buffer.read()
-                pdf_buffer.seek(0)
 
-                if preview_btn:
-                    # Preview PDF in browser - compact
-                    st.markdown("**📄 Forhåndsvisning**")
-                    st.divider()
-
-                    # Try multiple methods for better browser compatibility
-                    import base64
-                    base64_pdf = base64.b64encode(pdf_data).decode('utf-8')
-
-                    # Method 1: Try embed tag (better compatibility)
-                    pdf_display = f'''
-                    <embed
-                        src="data:application/pdf;base64,{base64_pdf}"
-                        type="application/pdf"
-                        width="100%"
-                        height="800px"
-                        style="border: 1px solid #ddd;"
-                    />
-                    '''
-                    st.markdown(pdf_display, unsafe_allow_html=True)
-
-                    st.markdown("---")
-                    st.info("💡 Hvis forhåndsvisningen ikke fungerer i nettleseren din, bruk 'Last ned rapport' knappen under.")
-
-                # Always show download button if PDF was generated
+                # Show download button
                 st.download_button(
                     label="⬇️ Last ned rapport",
                     data=pdf_data,
@@ -461,43 +462,21 @@ def main():
                 if not unified_report:
                     st.markdown("---")
 
-                    col1, col2, col3 = st.columns([1, 1, 1])
+                    col1, col2 = st.columns([1, 1])
 
                     with col1:
                         gen_btn = st.button(f"📄 Generer rapport", key=f"pdf_{result['file']}", use_container_width=True)
 
                     with col2:
-                        prev_btn = st.button(f"👁️ Forhåndsvis", key=f"preview_{result['file']}", use_container_width=True)
-
-                    with col3:
                         bcf_file_btn = st.button(f"🔧 BCF-fil", key=f"bcf_{result['file']}", use_container_width=True)
 
-                    if gen_btn or prev_btn:
+                    if gen_btn:
                         try:
                             # Generate PDF for single file (wrap in list)
                             pdf_buffer = io.BytesIO()
                             generate_pdf_report([result], pdf_buffer, project_name=project_name)
                             pdf_buffer.seek(0)
                             pdf_data = pdf_buffer.read()
-                            pdf_buffer.seek(0)
-
-                            if prev_btn:
-                                # Preview PDF
-                                st.markdown("#### 📄 Forhåndsvisning")
-                                import base64
-                                base64_pdf = base64.b64encode(pdf_data).decode('utf-8')
-                                pdf_display = f'''
-                                <embed
-                                    src="data:application/pdf;base64,{base64_pdf}"
-                                    type="application/pdf"
-                                    width="100%"
-                                    height="600px"
-                                    style="border: 1px solid #ddd;"
-                                />
-                                '''
-                                st.markdown(pdf_display, unsafe_allow_html=True)
-                                st.markdown("---")
-                                st.info("💡 Hvis forhåndsvisningen ikke fungerer, bruk 'Last ned' knappen under.")
 
                             # Download button
                             st.download_button(

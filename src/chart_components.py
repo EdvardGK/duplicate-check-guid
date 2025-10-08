@@ -49,11 +49,21 @@ def create_metric_card(value, label, width=4*cm, height=2.5*cm, icon=None,
 
     # Icon removed - no longer displaying icons
 
-    # Value (large number) - adjusted with top padding
+    # Value (large number) - adaptive sizing based on length
     value_str = str(value)
-    value_fontSize = 32 if len(value_str) <= 4 else 24
+
+    # Dynamic font size based on string length to prevent overflow
+    if len(value_str) <= 2:
+        value_fontSize = 36
+    elif len(value_str) <= 4:
+        value_fontSize = 28
+    elif len(value_str) <= 6:
+        value_fontSize = 22
+    else:
+        value_fontSize = 18
+
     value_x = width / 2
-    value_y = height / 2 + 0.3*cm  # Added 0.1cm extra padding from top
+    value_y = height / 2 + 0.2*cm  # Centered with slight upward shift
 
     if value_color is None:
         value_color = cs.get_contrast_text_color(bg_color)
@@ -67,16 +77,53 @@ def create_metric_card(value, label, width=4*cm, height=2.5*cm, icon=None,
     )
     d.add(value_text)
 
-    # Label (small text below)
-    label_y = height / 2 - 0.6*cm
-    label_text = String(
-        value_x, label_y, label,
-        fontSize=9,
-        fontName='Helvetica',
-        textAnchor='middle',
-        fillColor=cs.TEXT_SECONDARY
-    )
-    d.add(label_text)
+    # Label (small text below) - with word wrapping for long labels
+    label_y = height / 2 - 0.5*cm
+
+    # Split label into multiple lines if too long (more than ~15 chars)
+    if len(label) > 15:
+        # Try to split at space
+        words = label.split()
+        if len(words) > 1:
+            mid = len(words) // 2
+            line1 = ' '.join(words[:mid])
+            line2 = ' '.join(words[mid:])
+
+            label_text1 = String(
+                value_x, label_y + 0.15*cm, line1,
+                fontSize=8,
+                fontName='Helvetica',
+                textAnchor='middle',
+                fillColor=cs.TEXT_SECONDARY
+            )
+            label_text2 = String(
+                value_x, label_y - 0.15*cm, line2,
+                fontSize=8,
+                fontName='Helvetica',
+                textAnchor='middle',
+                fillColor=cs.TEXT_SECONDARY
+            )
+            d.add(label_text1)
+            d.add(label_text2)
+        else:
+            # Single long word, just use smaller font
+            label_text = String(
+                value_x, label_y, label,
+                fontSize=7,
+                fontName='Helvetica',
+                textAnchor='middle',
+                fillColor=cs.TEXT_SECONDARY
+            )
+            d.add(label_text)
+    else:
+        label_text = String(
+            value_x, label_y, label,
+            fontSize=9,
+            fontName='Helvetica',
+            textAnchor='middle',
+            fillColor=cs.TEXT_SECONDARY
+        )
+        d.add(label_text)
 
     return d
 

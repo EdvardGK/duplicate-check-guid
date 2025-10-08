@@ -484,7 +484,8 @@ def create_metric_cards_row(total_files, files_with_duplicates, total_duplicates
     Returns:
         List of Flowables
     """
-    card_width = layout.get_column_width(2.8)  # Slightly smaller to fit 4
+    # Use consistent sizing: 4 cards of equal width with spacing
+    card_width = layout.get_column_width(3)  # 3 columns each = 12 total
     card_height = 2.5*cm
 
     # Card 1: Total files
@@ -722,8 +723,9 @@ def create_file_metrics(result):
     affected = sum(len(entities) for entities in result['duplicates'].values())
     percentage = (affected / result['total_entities'] * 100) if result['total_entities'] > 0 else 0
 
-    card_width = layout.get_column_width(4)
-    card_height = 2*cm
+    # Use consistent sizing: 3 cards with same dimensions as main dashboard
+    card_width = layout.get_column_width(4)  # 4 columns each = 12 total
+    card_height = 2.5*cm  # Match main dashboard height
 
     card1 = charts.create_metric_card(
         value=dup_count,
@@ -784,8 +786,8 @@ def create_enhanced_details_table(duplicates):
         wordWrap='CJK'  # Enable word wrapping
     )
 
-    # Header - add BATID column
-    data = [['GlobalId', 'Ant.', 'IFC Step ID', 'BATID/Tag', 'Type', 'Navn']]
+    # Header - add Etasje and BATID columns
+    data = [['GlobalId', 'Ant.', 'Etasje', 'IFC Step ID', 'BATID/Tag', 'Type', 'Navn']]
 
     for guid, entities in sorted_duplicates:
         count = len(entities)
@@ -795,18 +797,24 @@ def create_enhanced_details_table(duplicates):
         if len(entities) > 8:
             element_ids += f" ... (+{len(entities) - 8})"
 
+        # Get storey info
+        storeys = [e.get('storey') for e in entities if e.get('storey')]
+        storey_info = ', '.join(str(s) for s in set(storeys[:2])) if storeys else '-'
+        if len(set(storeys)) > 2:
+            storey_info += f" +{len(set(storeys)) - 2}"
+
         # Get BATID or Tag info
         batids = [e.get('batid') for e in entities if e.get('batid')]
         tags = [e.get('tag') for e in entities if e.get('tag')]
 
         if batids:
-            id_info = ', '.join(str(b) for b in batids[:3])
-            if len(batids) > 3:
-                id_info += f" +{len(batids) - 3}"
+            id_info = ', '.join(str(b) for b in batids[:2])
+            if len(batids) > 2:
+                id_info += f" +{len(batids) - 2}"
         elif tags:
-            id_info = ', '.join(str(t) for t in tags[:3])
-            if len(tags) > 3:
-                id_info += f" +{len(tags) - 3}"
+            id_info = ', '.join(str(t) for t in tags[:2])
+            if len(tags) > 2:
+                id_info += f" +{len(tags) - 2}"
         else:
             id_info = '-'
 
@@ -815,23 +823,24 @@ def create_enhanced_details_table(duplicates):
         entity_name = entities[0]['name'] or '-'
 
         # Truncate long names
-        if len(entity_name) > 25:
-            entity_name = entity_name[:22] + '...'
+        if len(entity_name) > 20:
+            entity_name = entity_name[:17] + '...'
 
         # Wrap text in Paragraphs for proper line breaking
         data.append([
             Paragraph(guid, cell_style),
             str(count),
+            Paragraph(storey_info, cell_style),
             Paragraph(element_ids, cell_style),
             Paragraph(id_info, cell_style),
             Paragraph(entity_type, cell_style),
             Paragraph(entity_name, cell_style)
         ])
 
-    # Create table with adjusted column widths
+    # Create table with adjusted column widths (7 columns now)
     table = Table(
         data,
-        colWidths=[3.5*cm, 1*cm, 3.5*cm, 2.5*cm, 3*cm, 2.5*cm],
+        colWidths=[3*cm, 0.8*cm, 2*cm, 3*cm, 2*cm, 2.5*cm, 2*cm],
         repeatRows=1
     )
 
