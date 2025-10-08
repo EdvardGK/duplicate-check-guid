@@ -53,6 +53,7 @@ def get_color_gradient(value, max_value):
     Get color from gradient based on value relative to max.
 
     Used for heat maps and proportional coloring.
+    Returns light tints suitable for backgrounds with dark text.
 
     Args:
         value: Current value
@@ -66,13 +67,14 @@ def get_color_gradient(value, max_value):
 
     ratio = min(value / max_value, 1.0)
 
-    if ratio >= 0.75:  # Top 25% - dark red
-        return colors.HexColor('#ef5350')
-    elif ratio >= 0.5:  # 50-75% - orange
-        return colors.HexColor('#ff8a65')
-    elif ratio >= 0.25:  # 25-50% - light orange
+    # All colors are light tints for dark text readability
+    if ratio >= 0.75:  # Top 25% - light red
+        return colors.HexColor('#ffcdd2')
+    elif ratio >= 0.5:  # 50-75% - light orange
         return colors.HexColor('#ffcc80')
-    else:  # Bottom 25% - yellow
+    elif ratio >= 0.25:  # 25-50% - lighter orange
+        return colors.HexColor('#ffe0b2')
+    else:  # Bottom 25% - very light yellow
         return colors.HexColor('#fff9c4')
 
 

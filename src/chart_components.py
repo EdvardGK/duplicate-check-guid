@@ -47,17 +47,13 @@ def create_metric_card(value, label, width=4*cm, height=2.5*cm, icon=None,
                   strokeColor=cs.NEUTRAL_MID, strokeWidth=0.5)
     d.add(border)
 
-    # Icon (if provided)
-    icon_y = height - 0.4*cm
-    if icon:
-        icon_string = String(0.4*cm, icon_y, icon, fontSize=18)
-        d.add(icon_string)
+    # Icon removed - no longer displaying icons
 
-    # Value (large number)
+    # Value (large number) - adjusted with top padding
     value_str = str(value)
     value_fontSize = 32 if len(value_str) <= 4 else 24
     value_x = width / 2
-    value_y = height / 2 + 0.2*cm
+    value_y = height / 2 + 0.3*cm  # Added 0.1cm extra padding from top
 
     if value_color is None:
         value_color = cs.get_contrast_text_color(bg_color)
